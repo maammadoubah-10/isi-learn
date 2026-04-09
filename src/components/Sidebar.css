@@ -1,0 +1,81 @@
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  background: #1e1e1e;
+  border-right: 1px solid #333;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 4px;
+  min-height: 100vh;
+}
+
+.sidebar-label {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--gray-400);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 8px 8px 10px;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--gray-400);
+  text-decoration: none;
+  transition: all 0.15s;
+}
+
+.sidebar-item:hover {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.sidebar-item.active {
+  background: rgba(29, 158, 117, 0.15);
+  color: var(--green-400);
+  font-weight: 500;
+}
+
+.sidebar-icon {
+  font-size: 14px;
+}
+
+.badge-num {
+  margin-left: auto;
+  background: rgba(186, 117, 23, 0.15);
+  color: var(--amber-200);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 10px;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #333;
+}
+
+.logout-btn {
+  width: 100%;
+  padding: 9px 12px;
+  background: transparent;
+  border: none;
+  color: #A32D2D;
+  font-size: 13px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.logout-btn:hover {
+  background: rgba(163, 45, 45, 0.1);
+}
