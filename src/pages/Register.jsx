@@ -6,13 +6,14 @@ import './Auth.css';
 function Register() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    prenom: '',
-    nom: '',
-    email: '',
-    password: '',
-    role: 'etudiant',
-    numero_etudiant: '',
-  });
+  prenom: '',
+  nom: '',
+  email: '',
+  password: '',
+  password_confirmation: '',
+  role: 'etudiant',
+  numero_etudiant: '',
+});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,21 +21,48 @@ function Register() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      const response = await api.post('/register', formData);
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify(response.data.user));
-      navigate('/login');
-    } catch (err) {
-      setError("Erreur lors de l'inscription. Vérifiez vos informations.");
-    } finally {
-      setLoading(false);
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
+  try {
+    const response = await api.post('/auth/register', {
+      name: formData.prenom + ' ' + formData.nom,
+      email: formData.email,
+      password: formData.password,
+      password_confirmation: formData.password,
+      role: formData.role === 'etudiant' ? 'Etudiant' : 'Professeur',
+    });
+
+    const { access_token, user } = response.data;
+
+    localStorage.setItem('token', access_token);
+    localStorage.setItem('user', JSON.stringify({
+      ...user,
+      prenom: formData.prenom,
+      nom: formData.nom,
+    }));
+
+    const roleNom = user.role?.nom?.toLowerCase() || '';
+    if (roleNom.includes('etudiant')) {
+      navigate('/dashboard/student');
+    } else {
+      navigate('/dashboard/teacher');
     }
-  };
+
+  } catch (err) {
+    console.log('ERREUR:', err.response?.data);
+    if (err.response?.data?.errors) {
+      const errors = err.response.data.errors;
+      const firstError = Object.values(errors)[0][0];
+      setError(firstError);
+    } else {
+      setError("Erreur lors de l'inscription.");
+    }
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="auth-container">
@@ -111,6 +139,17 @@ function Register() {
                 type="password"
                 name="password"
                 value={formData.password}
+                onChange={handleChange}
+                placeholder="••••••••"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>Confirmer le mot de passe</label>
+              <input
+                type="password"
+                name="password_confirmation"
+                value={formData.password_confirmation}
                 onChange={handleChange}
                 placeholder="••••••••"
                 required

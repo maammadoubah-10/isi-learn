@@ -1,66 +1,99 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
+import { devoirService } from '../services/devoirService';
+import { soumissionService } from '../services/soumissionService';
 import './Dashboard.css';
 import './SoumissionDevoir.css';
-
-const mockDevoirs = {
-  1: {
-    id: 1,
-    titre: 'TP React — Composants',
-    cours: 'Développement React',
-    enseignant: 'M. Baba TOP',
-    dateLimite: '10 Avr 2026 à 23h59',
-    instructions: "Créez une application React avec au moins 3 composants réutilisables. Documentez votre code avec des commentaires. Pushez sur GitHub et soumettez le lien ici.",
-    points: 20,
-  },
-  2: {
-    id: 2,
-    titre: 'Modèle entité-relation',
-    cours: 'Base de données SQL',
-    enseignant: 'Mme. Ndiaye',
-    dateLimite: '14 Avr 2026 à 23h59',
-    instructions: "Concevez un modèle entité-relation pour un système de gestion de bibliothèque. Incluez au moins 5 entités avec leurs attributs et relations.",
-    points: 20,
-  },
-};
 
 function SoumissionDevoir() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const devoir = mockDevoirs[id] || mockDevoirs[1];
+
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+  const [devoir, setDevoir] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const [githubLink, setGithubLink] = useState('');
   const [commentaire, setCommentaire] = useState('');
-  const [fichiers, setFichiers] = useState([]);
+  const [fichier, setFichier] = useState(null);
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [dragOver, setDragOver] = useState(false);
 
+  // Récupérer l'étudiant lié au user connecté
+  const [etudiantId, setEtudiantId] = useState(null);
+
+  useEffect(() => {
+    fetchDevoir();
+    fetchEtudiant();
+  }, [id]);
+
+  const fetchDevoir = async () => {
+    try {
+      setLoading(true);
+      const data = await devoirService.getById(id);
+      setDevoir(data);
+    } catch {
+      setError('Impossible de charger ce devoir.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchEtudiant = async () => {
+  try {
+    const response = await import('../services/api').then(m => m.default.get('/etudiants'));
+    const etudiant = response.data.find(e => e.user_id === user.id);
+    if (etudiant) setEtudiantId(etudiant.id);
+  } catch {
+    console.error('Impossible de récupérer l\'étudiant');
+  }
+};
+
   const handleFileChange = (e) => {
-    const newFiles = Array.from(e.target.files);
-    setFichiers([...fichiers, ...newFiles]);
+    setFichier(e.target.files[0] || null);
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
     setDragOver(false);
-    const newFiles = Array.from(e.dataTransfer.files);
-    setFichiers([...fichiers, ...newFiles]);
-  };
-
-  const handleRemoveFile = (index) => {
-    setFichiers(fichiers.filter((_, i) => i !== index));
+    setFichier(e.dataTransfer.files[0] || null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    if (!etudiantId) {
+      setSubmitError('Votre profil étudiant est introuvable. Contactez l\'administration.');
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('devoir_id', id);
+      formData.append('etudiant_id', etudiantId);
+      if (githubLink) formData.append('lien_github', githubLink);
+      if (fichier) formData.append('fichier', fichier);
+      if (commentaire) formData.append('commentaire', commentaire);
+
+      await soumissionService.soumettre(formData);
       setSubmitted(true);
-    }, 1500);
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setSubmitError('Vous avez déjà soumis ce devoir.');
+      } else {
+        setSubmitError(err.response?.data?.message || 'Une erreur est survenue.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const formatFileSize = (bytes) => {
@@ -69,6 +102,7 @@ function SoumissionDevoir() {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
+  // SUCCÈS
   if (submitted) {
     return (
       <div className="dashboard-wrapper">
@@ -79,29 +113,48 @@ function SoumissionDevoir() {
             <div className="submit-success">
               <div className="success-icon">✓</div>
               <h1>Devoir soumis avec succès !</h1>
-              <p>Votre devoir <strong>{devoir.titre}</strong> a bien été envoyé.</p>
-              <p style={{ marginTop: '6px' }}>
-                Votre enseignant <strong>{devoir.enseignant}</strong> le corrigera prochainement.
-              </p>
+              <p>Votre devoir <strong>{devoir?.titre}</strong> a bien été envoyé.</p>
+              <p style={{ marginTop: '6px' }}>Votre enseignant le corrigera prochainement.</p>
               <div className="success-actions">
-                <button
-                  className="btn-outline"
-                  onClick={() => navigate('/dashboard/student')}
-                >
+                <button className="btn-outline" onClick={() => navigate('/dashboard/student')}>
                   Retour au tableau de bord
                 </button>
-                <button
-                  className="btn-primary"
-                  onClick={() => {
-                    setSubmitted(false);
-                    setGithubLink('');
-                    setCommentaire('');
-                    setFichiers([]);
-                  }}
-                >
-                  Soumettre un autre devoir
-                </button>
               </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // LOADING
+  if (loading) {
+    return (
+      <div className="dashboard-wrapper">
+        <Topbar role="etudiant" />
+        <div className="dashboard-body">
+          <Sidebar role="etudiant" />
+          <main className="main-content">
+            <div className="empty-state"><p>Chargement du devoir...</p></div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // ERREUR
+  if (error || !devoir) {
+    return (
+      <div className="dashboard-wrapper">
+        <Topbar role="etudiant" />
+        <div className="dashboard-body">
+          <Sidebar role="etudiant" />
+          <main className="main-content">
+            <div className="empty-state">
+              <p style={{ color: '#f09595' }}>{error || 'Devoir introuvable.'}</p>
+              <button className="btn-outline" style={{ marginTop: '12px' }} onClick={() => navigate('/dashboard/student')}>
+                Retour
+              </button>
             </div>
           </main>
         </div>
@@ -122,19 +175,24 @@ function SoumissionDevoir() {
 
           <div className="devoir-layout">
             <div className="devoir-form-section">
-              <h1 className="section-title">{devoir.titre}</h1>
+              <h1 className="section-title">{devoir.titre || 'Devoir'}</h1>
               <p className="section-sub">
-                {devoir.cours} · Rendu le {devoir.dateLimite}
+                {devoir.matiere?.nom} · Date limite : {devoir.date}
               </p>
 
-              {/* INSTRUCTIONS */}
               <div className="instructions-box">
                 <div className="instructions-header">
                   <span>📋</span>
                   <strong>Instructions</strong>
                 </div>
-                <p>{devoir.instructions}</p>
+                <p>Soumettez votre travail via un lien GitHub ou un fichier (PDF, ZIP, RAR).</p>
               </div>
+
+              {submitError && (
+                <div style={{ background: 'rgba(240,149,149,0.1)', border: '1px solid #f09595', borderRadius: '8px', padding: '10px 14px', color: '#f09595', fontSize: '13px', marginBottom: '16px' }}>
+                  {submitError}
+                </div>
+              )}
 
               <form onSubmit={handleSubmit}>
                 {/* LIEN GITHUB */}
@@ -149,9 +207,9 @@ function SoumissionDevoir() {
                   />
                 </div>
 
-                {/* UPLOAD FICHIERS */}
+                {/* UPLOAD FICHIER */}
                 <div className="form-group">
-                  <label>Déposer les fichiers</label>
+                  <label>Déposer un fichier</label>
                   <div
                     className={`dropzone ${dragOver ? 'dragover' : ''}`}
                     onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -159,17 +217,12 @@ function SoumissionDevoir() {
                     onDrop={handleDrop}
                   >
                     <div className="dropzone-icon">📁</div>
-                    <p className="dropzone-text">
-                      Glissez-déposez vos fichiers ici
-                    </p>
-                    <p className="dropzone-hint">
-                      PDF, ZIP, RAR — max 20 Mo
-                    </p>
+                    <p className="dropzone-text">Glissez-déposez votre fichier ici</p>
+                    <p className="dropzone-hint">PDF, ZIP, RAR — max 20 Mo</p>
                     <label className="btn-outline btn-sm upload-label">
-                      Parcourir les fichiers
+                      Parcourir
                       <input
                         type="file"
-                        multiple
                         onChange={handleFileChange}
                         style={{ display: 'none' }}
                         accept=".pdf,.zip,.rar,.doc,.docx"
@@ -177,27 +230,16 @@ function SoumissionDevoir() {
                     </label>
                   </div>
 
-                  {/* LISTE FICHIERS */}
-                  {fichiers.length > 0 && (
+                  {fichier && (
                     <div className="fichiers-list">
-                      {fichiers.map((file, index) => (
-                        <div className="fichier-item" key={index}>
-                          <span className="fichier-icon">📄</span>
-                          <div className="fichier-info">
-                            <div className="fichier-name">{file.name}</div>
-                            <div className="fichier-size">
-                              {formatFileSize(file.size)}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="fichier-remove"
-                            onClick={() => handleRemoveFile(index)}
-                          >
-                            ✕
-                          </button>
+                      <div className="fichier-item">
+                        <span className="fichier-icon">📄</span>
+                        <div className="fichier-info">
+                          <div className="fichier-name">{fichier.name}</div>
+                          <div className="fichier-size">{formatFileSize(fichier.size)}</div>
                         </div>
-                      ))}
+                        <button type="button" className="fichier-remove" onClick={() => setFichier(null)}>✕</button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -216,15 +258,13 @@ function SoumissionDevoir() {
                 <button
                   type="submit"
                   className="btn-primary-full"
-                  disabled={loading || (!githubLink && fichiers.length === 0)}
+                  disabled={submitting || (!githubLink && !fichier)}
                 >
-                  {loading ? 'Envoi en cours...' : 'Soumettre le devoir'}
+                  {submitting ? 'Envoi en cours...' : 'Soumettre le devoir'}
                 </button>
 
-                {!githubLink && fichiers.length === 0 && (
-                  <p className="submit-hint">
-                    Ajoutez un lien GitHub ou un fichier pour soumettre.
-                  </p>
+                {!githubLink && !fichier && (
+                  <p className="submit-hint">Ajoutez un lien GitHub ou un fichier pour soumettre.</p>
                 )}
               </form>
             </div>
@@ -234,22 +274,20 @@ function SoumissionDevoir() {
               <div className="info-card">
                 <h3>Informations</h3>
                 <div className="info-row">
-                  <span className="info-label">Cours</span>
-                  <span className="info-value">{devoir.cours}</span>
+                  <span className="info-label">Matière</span>
+                  <span className="info-value">{devoir.matiere?.nom || '—'}</span>
                 </div>
                 <div className="info-row">
-                  <span className="info-label">Enseignant</span>
-                  <span className="info-value">{devoir.enseignant}</span>
+                  <span className="info-label">Type</span>
+                  <span className="info-value">{devoir.type?.nom || '—'}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Semestre</span>
+                  <span className="info-value">{devoir.semestre?.nom || '—'}</span>
                 </div>
                 <div className="info-row">
                   <span className="info-label">Date limite</span>
-                  <span className="info-value" style={{ color: 'var(--amber-200)' }}>
-                    {devoir.dateLimite}
-                  </span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Points</span>
-                  <span className="info-value">{devoir.points} pts</span>
+                  <span className="info-value" style={{ color: 'var(--amber-200)' }}>{devoir.date}</span>
                 </div>
               </div>
 

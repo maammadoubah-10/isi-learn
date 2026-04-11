@@ -1,36 +1,54 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
+import { matiereService } from '../services/matiereService';
 import './Dashboard.css';
 import './Catalogue.css';
 
-const mockCours = [
-  { id: 1, titre: 'Développement React', enseignant: 'M. Baba TOP', emoji: '⚛️', color: 'green', categorie: 'Web', etudiants: 32 },
-  { id: 2, titre: 'Bases de données avancées', enseignant: 'Mme. Ndiaye', emoji: '🗄️', color: 'amber', categorie: 'BDD', etudiants: 28 },
-  { id: 3, titre: 'Intelligence Artificielle', enseignant: 'M. Sow', emoji: '🧠', color: 'purple', categorie: 'IA', etudiants: 45 },
-  { id: 4, titre: 'Réseaux & Protocoles', enseignant: 'M. Camara', emoji: '🌐', color: 'teal', categorie: 'Réseaux', etudiants: 19 },
-  { id: 5, titre: 'Python & Data Science', enseignant: 'M. Fall', emoji: '🐍', color: 'amber', categorie: 'Data', etudiants: 38 },
-  { id: 6, titre: 'Cybersécurité', enseignant: 'Mme. Ba', emoji: '🔐', color: 'red', categorie: 'Sécurité', etudiants: 22 },
-  { id: 7, titre: 'Développement Mobile', enseignant: 'M. Diop', emoji: '📱', color: 'green', categorie: 'Mobile', etudiants: 16 },
-  { id: 8, titre: 'Architecture Logicielle', enseignant: 'M. Baba TOP', emoji: '🏗️', color: 'purple', categorie: 'Web', etudiants: 24 },
-];
-
-const categories = ['Tous', 'Web', 'BDD', 'IA', 'Réseaux', 'Data', 'Sécurité', 'Mobile'];
+const EMOJIS = ['⚛️', '🗄️', '🧠', '🌐', '🐍', '🔐', '📱', '🏗️', '📊', '🎯'];
+const COLORS = ['green', 'amber', 'purple', 'teal', 'red'];
 
 function Catalogue() {
+  const [matieres, setMatieres] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
-  const [activeCategorie, setActiveCategorie] = useState('Tous');
   const navigate = useNavigate();
 
-  const filteredCours = mockCours.filter((cours) => {
-    const matchSearch =
-      cours.titre.toLowerCase().includes(search.toLowerCase()) ||
-      cours.enseignant.toLowerCase().includes(search.toLowerCase());
-    const matchCategorie =
-      activeCategorie === 'Tous' || cours.categorie === activeCategorie;
-    return matchSearch && matchCategorie;
-  });
+  useEffect(() => {
+    fetchMatieres();
+  }, []);
+
+  const fetchMatieres = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await matiereService.getAll();
+      setMatieres(data);
+    } catch (err) {
+      setError('Impossible de charger les cours.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getEmoji = (id) => EMOJIS[id % EMOJIS.length];
+  const getColor = (id) => COLORS[id % COLORS.length];
+
+  const filtered = matieres.filter((m) =>
+    m.nom.toLowerCase().includes(search.toLowerCase()) ||
+    (m.professeur?.profil?.nom || '').toLowerCase().includes(search.toLowerCase()) ||
+    (m.professeur?.profil?.prenom || '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const getProfName = (m) => {
+    if (m.professeur?.profil) {
+      const p = m.professeur.profil;
+      return `${p.prenom || ''} ${p.nom || ''}`.trim();
+    }
+    return m.professeur?.name || 'Enseignant';
+  };
 
   return (
     <div className="dashboard-wrapper">
@@ -41,7 +59,7 @@ function Catalogue() {
           <div className="main-header">
             <div>
               <h1>Catalogue des cours</h1>
-              <p>{filteredCours.length} cours disponibles</p>
+              <p>{loading ? 'Chargement...' : `${filtered.length} cours disponible${filtered.length > 1 ? 's' : ''}`}</p>
             </div>
             <input
               className="search-input"
@@ -52,43 +70,41 @@ function Catalogue() {
             />
           </div>
 
-          <div className="categories">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                className={`cat-btn ${activeCategorie === cat ? 'active' : ''}`}
-                onClick={() => setActiveCategorie(cat)}
-              >
-                {cat}
+          {loading ? (
+            <div className="empty-state">
+              <div style={{ fontSize: '32px', marginBottom: '12px' }}>⏳</div>
+              <p>Chargement des cours...</p>
+            </div>
+          ) : error ? (
+            <div className="empty-state">
+              <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
+              <p style={{ color: '#f09595' }}>{error}</p>
+              <button className="btn-outline" style={{ marginTop: '12px' }} onClick={fetchMatieres}>
+                Réessayer
               </button>
-            ))}
-          </div>
-
-          {filteredCours.length === 0 ? (
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="empty-state">
               <div style={{ fontSize: '40px', marginBottom: '12px' }}>🔍</div>
-              <p>Aucun cours trouvé pour cette recherche.</p>
+              <p>Aucun cours trouvé.</p>
             </div>
           ) : (
             <div className="cours-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-              {filteredCours.map((cours) => (
+              {filtered.map((m) => (
                 <div
                   className="cours-card"
-                  key={cours.id}
-                  onClick={() => navigate(`/cours/${cours.id}`)}
+                  key={m.id}
+                  onClick={() => navigate(`/cours/${m.id}`)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <div className={`cours-thumb ${cours.color}`} style={{ height: '90px', fontSize: '32px' }}>
-                    {cours.emoji}
+                  <div className={`cours-thumb ${getColor(m.id)}`} style={{ height: '90px', fontSize: '32px' }}>
+                    {getEmoji(m.id)}
                   </div>
                   <div className="cours-body">
-                    <div className="cours-title">{cours.titre}</div>
-                    <div className="cours-teacher">{cours.enseignant}</div>
+                    <div className="cours-title">{m.nom}</div>
+                    <div className="cours-teacher">{getProfName(m)}</div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
-                      <span className={`tag ${cours.color}`}>{cours.categorie}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--gray-400)' }}>
-                        {cours.etudiants} étudiants
-                      </span>
+                      <span className={`tag ${getColor(m.id)}`}>Coef. {m.coefficient}</span>
                     </div>
                   </div>
                 </div>

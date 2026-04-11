@@ -13,23 +13,41 @@ function Login() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      const response = await api.post('/login', formData);
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify(response.data.user));
-      const role = response.data.user.role;
-      if (role === 'etudiant') navigate('/dashboard/student');
-      else if (role === 'enseignant') navigate('/dashboard/teacher');
-    } catch (err) {
-      setError('Email ou mot de passe incorrect.');
-    } finally {
-      setLoading(false);
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
+  try {
+    const response = await api.post('/auth/login', {
+      email: formData.email,
+      password: formData.password,
+    });
+
+    const { access_token, user } = response.data;
+
+    console.log('USER:', user);
+    console.log('ROLE:', user.role);
+
+    localStorage.setItem('token', access_token);
+    localStorage.setItem('user', JSON.stringify(user));
+
+    const roleNom = user.role?.nom?.toLowerCase() || '';
+    console.log('ROLE NOM:', roleNom);
+
+    if (roleNom.includes('etudiant')) {
+      navigate('/dashboard/student');
+    } else if (roleNom.includes('professeur') || roleNom.includes('enseignant')) {
+      navigate('/dashboard/teacher');
+    } else {
+      navigate('/dashboard/student');
     }
-  };
+
+  } catch (err) {
+    setError('Email ou mot de passe incorrect.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="auth-container">

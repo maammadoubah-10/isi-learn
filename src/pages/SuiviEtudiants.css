@@ -1,0 +1,46 @@
+.se-filtres {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.se-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.se-detail-card {
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.alerte-risque {
+  margin-top: 14px;
+  background: rgba(163, 45, 45, 0.1);
+  border: 1px solid #A32D2D;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: #f09595;
+  line-height: 1.5;
+}
+
+.gd-select {
+  padding: 9px 14px;
+  background: #242424;
+  border: 1px solid #333;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 13px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  outline: none;
+  cursor: pointer;
+}
+
+.gd-select:focus {
+  border-color: var(--green-400);
+}

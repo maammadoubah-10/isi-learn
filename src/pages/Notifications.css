@@ -1,0 +1,138 @@
+.notif-filtres {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.notif-groupe {
+  margin-bottom: 24px;
+}
+
+.notif-date-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--gray-400);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #242424;
+  border: 1px solid #333;
+  border-radius: 12px;
+  transition: all 0.15s;
+}
+
+.notif-item:hover {
+  border-color: #444;
+  background: #2a2a2a;
+}
+
+.notif-item.unread {
+  background: #1e2a24;
+  border-color: rgba(29, 158, 117, 0.2);
+}
+
+.notif-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.notif-icon-wrap.green  { background: rgba(29, 158, 117, 0.15); }
+.notif-icon-wrap.amber  { background: rgba(186, 117, 23, 0.15); }
+.notif-icon-wrap.purple { background: rgba(127, 119, 221, 0.15); }
+.notif-icon-wrap.gray   { background: #333; }
+
+.notif-content {
+  flex: 1;
+  cursor: pointer;
+}
+
+.notif-titre {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green-400);
+  flex-shrink: 0;
+}
+
+.notif-message {
+  font-size: 12px;
+  color: var(--gray-400);
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+
+.notif-time {
+  font-size: 11px;
+  color: var(--gray-400);
+}
+
+.notif-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.notif-action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #333;
+  background: transparent;
+  color: var(--gray-400);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.notif-action-btn:hover {
+  background: rgba(29, 158, 117, 0.1);
+  color: var(--green-400);
+  border-color: var(--green-400);
+}
+
+.notif-action-btn.delete:hover {
+  background: rgba(163, 45, 45, 0.1);
+  color: #f09595;
+  border-color: #A32D2D;
+}
+
+.empty-notif {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--gray-400);
+  font-size: 14px;
+}
