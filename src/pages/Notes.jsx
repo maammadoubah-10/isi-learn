@@ -59,9 +59,9 @@ function Notes() {
 
   const notesBySemestre = activeSemestre
     ? notes.filter((n) =>
-        n.devoir?.semestre_id === activeSemestre.id ||
-        n.devoir?.semestre?.id === activeSemestre.id
-      )
+      n.devoir?.semestre_id === activeSemestre.id ||
+      n.devoir?.semestre?.id === activeSemestre.id
+    )
     : notes;
 
   if (loading) {

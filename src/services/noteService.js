@@ -34,4 +34,5 @@ export const noteService = {
   delete: async (id) => {
     await api.delete(`/notes/${id}`);
   },
+
 };

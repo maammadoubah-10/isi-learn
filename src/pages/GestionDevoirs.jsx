@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
 import { soumissionService } from '../services/soumissionService';
+import { devoirService } from '../services/devoirService';
+import { matiereService } from '../services/matiereService';
+import { semestreService } from '../services/semestreService';
+import { typeDevoirService } from '../services/typeDevoirService';
 import './Dashboard.css';
 import './GestionDevoirs.css';
 
@@ -16,10 +20,30 @@ function GestionDevoirs() {
   const [noteInput, setNoteInput] = useState('');
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
+  
+  // États pour le formulaire de création de devoir
+  const [showFormulaire, setShowFormulaire] = useState(false);
+  const [matieres, setMatieres] = useState([]);
+  const [semestres, setSemestres] = useState([]);
+  const [typeDevoirs, setTypeDevoirs] = useState([]);
+  const [loadingForm, setLoadingForm] = useState(false);
+  const [formData, setFormData] = useState({
+    titre: '',
+    matiere_id: '',
+    type_devoir_id: '',
+    semestre_id: '',
+    date: '',
+  });
 
   useEffect(() => {
     fetchSoumissions();
   }, []);
+
+  useEffect(() => {
+    if (showFormulaire) {
+      fetchFormData();
+    }
+  }, [showFormulaire]);
 
   const fetchSoumissions = async () => {
     try {
@@ -30,6 +54,66 @@ function GestionDevoirs() {
       console.error('Erreur chargement soumissions:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchFormData = async () => {
+    try {
+      setLoadingForm(true);
+      const [matiereData, semestreData, typeDevoirData] = await Promise.all([
+        matiereService.getAll(),
+        semestreService.getAll(),
+        typeDevoirService.getAll(),
+      ]);
+
+      // Filtrer les matières pour ne garder que celles de l'enseignant
+      const mesMatieres = matiereData.filter(
+        (m) => m.professeur_id === user.id || m.professeur?.id === user.id
+      );
+      setMatieres(mesMatieres);
+      setSemestres(semestreData);
+      setTypeDevoirs(typeDevoirData);
+    } catch (err) {
+      console.error('Erreur chargement données formulaire:', err);
+    } finally {
+      setLoadingForm(false);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: value,
+    });
+  };
+
+  const handleCreateDevoir = async (e) => {
+    e.preventDefault();
+    
+    if (!formData.titre || !formData.matiere_id || !formData.type_devoir_id || !formData.semestre_id || !formData.date) {
+      alert('Tous les champs sont requis');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await devoirService.create(formData);
+      setFormData({
+        titre: '',
+        matiere_id: '',
+        type_devoir_id: '',
+        semestre_id: '',
+        date: '',
+      });
+      setShowFormulaire(false);
+      fetchSoumissions();
+      alert('Devoir créé avec succès!');
+    } catch (err) {
+      console.error('Erreur création devoir:', err);
+      alert('Erreur lors de la création du devoir');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -95,9 +179,14 @@ function GestionDevoirs() {
               <h1>Gestion des devoirs</h1>
               <p>{aCorrigerCount} soumission(s) en attente de correction</p>
             </div>
-            <button className="btn-outline btn-sm" onClick={fetchSoumissions}>
-              🔄 Actualiser
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn-primary" onClick={() => setShowFormulaire(!showFormulaire)}>
+                {showFormulaire ? '✕ Fermer' : '+ Ajouter un devoir'}
+              </button>
+              <button className="btn-outline btn-sm" onClick={fetchSoumissions}>
+                🔄 Actualiser
+              </button>
+            </div>
           </div>
 
           {/* STATS */}
@@ -119,6 +208,128 @@ function GestionDevoirs() {
               <div className="stat-value purple">{calculerMoyenne()}</div>
             </div>
           </div>
+
+          {/* FORMULAIRE CRÉATION DEVOIR */}
+          {showFormulaire && (
+            <div style={{
+              marginBottom: '24px',
+              padding: '20px',
+              background: 'var(--gray-100)',
+              border: '1px solid var(--gray-200)',
+              borderRadius: '8px',
+            }}>
+              <h3 style={{ marginBottom: '16px', color: 'var(--text-primary)' }}>Créer un nouveau devoir</h3>
+              {loadingForm ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: 'var(--gray-400)' }}>
+                  Chargement des données...
+                </div>
+              ) : (
+                <form onSubmit={handleCreateDevoir}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '16px' }}>
+                    <div className="form-group">
+                      <label className="form-label-dark">Titre du devoir *</label>
+                      <input
+                        type="text"
+                        name="titre"
+                        value={formData.titre}
+                        onChange={handleInputChange}
+                        placeholder="Ex: TP React - Composants"
+                        className="modal-input"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label-dark">Matière *</label>
+                      <select
+                        name="matiere_id"
+                        value={formData.matiere_id}
+                        onChange={handleInputChange}
+                        className="modal-input"
+                      >
+                        <option value="">Sélectionner une matière</option>
+                        {matieres.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.nom}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label-dark">Type de devoir *</label>
+                      <select
+                        name="type_devoir_id"
+                        value={formData.type_devoir_id}
+                        onChange={handleInputChange}
+                        className="modal-input"
+                      >
+                        <option value="">Sélectionner un type</option>
+                        {typeDevoirs.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.libelle || t.nom}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label-dark">Semestre *</label>
+                      <select
+                        name="semestre_id"
+                        value={formData.semestre_id}
+                        onChange={handleInputChange}
+                        className="modal-input"
+                      >
+                        <option value="">Sélectionner un semestre</option>
+                        {semestres.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.libelle}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label-dark">Date limite *</label>
+                      <input
+                        type="date"
+                        name="date"
+                        value={formData.date}
+                        onChange={handleInputChange}
+                        className="modal-input"
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => {
+                        setShowFormulaire(false);
+                        setFormData({
+                          titre: '',
+                          matiere_id: '',
+                          type_devoir_id: '',
+                          semestre_id: '',
+                          date: '',
+                        });
+                      }}
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-primary"
+                      disabled={saving || loadingForm}
+                    >
+                      {saving ? 'Création...' : 'Créer le devoir'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
 
           {/* FILTRES */}
           <div className="gd-filtres">

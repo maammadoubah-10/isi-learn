@@ -20,6 +20,7 @@ function Sidebar({ role = 'etudiant' }) {
     { path: '/dashboard/teacher/cours', label: 'Mes cours', icon: '📚', badge: 3 },
     { path: '/dashboard/teacher/devoirs', label: 'Gestion devoirs', icon: '📝', badge: 8 },
     { path: '/dashboard/teacher/etudiants', label: 'Suivi étudiants', icon: '👥' },
+    { path: '/dashboard/teacher/etudiants/gestion', label: 'Gérer les étudiants', icon: '👨‍🎓' },
     { path: '/dashboard/teacher/quiz/create', label: 'Créer un quiz', icon: '✏️' },
     { path: '/dashboard/teacher/cours/create', label: 'Créer un cours', icon: '➕' },
   ];

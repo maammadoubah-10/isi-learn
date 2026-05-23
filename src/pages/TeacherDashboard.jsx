@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
 import { matiereService } from '../services/matiereService';
+import { devoirService } from '../services/devoirService';
+import { soumissionService } from '../services/soumissionService';
 import './Dashboard.css';
 import './TeacherDashboard.css';
 
@@ -11,6 +13,8 @@ function TeacherDashboard() {
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   const [matieres, setMatieres] = useState([]);
+  const [devoirs, setDevoirs] = useState([]);
+  const [soumissions, setSoumissions] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,13 +23,25 @@ function TeacherDashboard() {
 
   const fetchData = async () => {
     try {
-      const data = await matiereService.getAll();
-      const mesMatieres = data.filter(
+      const matiereData = await matiereService.getAll();
+      const mesMatieres = matiereData.filter(
         (m) => m.professeur_id === user.id || m.professeur?.id === user.id
       );
       setMatieres(mesMatieres);
+
+      // Récupérer les devoirs de toutes les matières de l'enseignant
+      const devoirData = await devoirService.getAll();
+      const mesDevoirs = devoirData.filter(d => {
+        const matiere = mesMatieres.find(m => m.id === d.matiere_id);
+        return matiere !== undefined;
+      });
+      setDevoirs(mesDevoirs);
+
+      // Récupérer les soumissions de l'enseignant
+      const soumissionData = await soumissionService.getAll({ professeur_id: user.id });
+      setSoumissions(soumissionData);
     } catch (err) {
-      console.error('Erreur chargement matières:', err);
+      console.error('Erreur chargement données:', err);
     } finally {
       setLoading(false);
     }
@@ -37,6 +53,9 @@ function TeacherDashboard() {
     { id: 2, etudiant: 'Moussa Sall', devoir: 'TP React — Composants', cours: 'React', date: '5 Avr 2026', statut: 'À corriger' },
     { id: 3, etudiant: 'Fatou Ba', devoir: 'TP React — Composants', cours: 'React', date: '4 Avr 2026', statut: 'Corrigé', note: '16/20' },
   ];
+
+  // Compter les soumissions en attente de correction
+  const soumissionsEnAttente = soumissions.filter(s => s.statut === 'soumis').length;
 
   return (
     <div className="dashboard-wrapper">
@@ -69,7 +88,7 @@ function TeacherDashboard() {
             <div className="stat-card">
               <div className="stat-label">Devoirs à corriger</div>
               <div className="stat-value" style={{ color: '#f09595' }}>
-                {mockDevoirs.filter(d => d.statut === 'À corriger').length}
+                {soumissionsEnAttente}
               </div>
             </div>
             <div className="stat-card">
@@ -100,7 +119,7 @@ function TeacherDashboard() {
               <span>📝</span>
               <div>
                 <div className="qa-title">Corriger devoirs</div>
-                <div className="qa-sub">{mockDevoirs.filter(d => d.statut === 'À corriger').length} en attente</div>
+                <div className="qa-sub">{soumissionsEnAttente} en attente</div>
               </div>
             </button>
             <button className="quick-action-btn" onClick={() => navigate('/dashboard/teacher/etudiants')}>
@@ -173,6 +192,71 @@ function TeacherDashboard() {
             </table>
           </div>
 
+          {/* DEVOIRS CRÉÉS */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h2 className="section-label" style={{ margin: 0 }}>Devoirs créés à corriger</h2>
+            <button className="btn-outline btn-sm" onClick={() => navigate('/dashboard/teacher/devoirs')}>
+              Voir tous →
+            </button>
+          </div>
+          <div className="table-wrap" style={{ marginBottom: '24px' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Devoir</th>
+                  <th>Matière</th>
+                  <th>Date limite</th>
+                  <th>Soumissions</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--gray-400)', padding: '20px' }}>Chargement...</td></tr>
+                ) : devoirs.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: 'center', color: 'var(--gray-400)', padding: '20px' }}>
+                      Aucun devoir créé.{' '}
+                      <span
+                        style={{ color: 'var(--green-400)', cursor: 'pointer', textDecoration: 'underline' }}
+                        onClick={() => navigate('/dashboard/teacher/devoirs')}
+                      >
+                        Créer un devoir
+                      </span>
+                    </td>
+                  </tr>
+                ) : (
+                  devoirs.slice(0, 5).map((d) => {
+                    const matiere = matieres.find(m => m.id === d.matiere_id);
+                    const devoirSoumissions = soumissions.filter(s => s.devoir_id === d.id);
+                    const soumisCount = devoirSoumissions.filter(s => s.statut === 'soumis').length;
+                    
+                    return (
+                      <tr key={d.id}>
+                        <td><strong>{d.titre}</strong></td>
+                        <td>{matiere?.nom || 'Matière inconnue'}</td>
+                        <td style={{ color: 'var(--gray-400)' }}>
+                          {new Date(d.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td>
+                          <span className="tag blue">{soumisCount} soumise{soumisCount > 1 ? 's' : ''}</span>
+                        </td>
+                        <td>
+                          <button
+                            className="btn-sm btn-primary"
+                            onClick={() => navigate('/dashboard/teacher/devoirs')}
+                          >
+                            Corriger
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
           {/* DEVOIRS RÉCENTS */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <h2 className="section-label" style={{ margin: 0 }}>Devoirs récents soumis</h2>
@@ -192,28 +276,40 @@ function TeacherDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {mockDevoirs.map((d) => (
-                  <tr key={d.id}>
-                    <td>{d.etudiant}</td>
-                    <td>{d.devoir}</td>
-                    <td style={{ color: 'var(--gray-400)' }}>{d.date}</td>
-                    <td>
-                      {d.statut === 'Corrigé' ? (
-                        <span className="tag green">{d.statut} — {d.note}</span>
-                      ) : (
-                        <span className="tag amber">{d.statut}</span>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        className={`btn-sm ${d.statut === 'À corriger' ? 'btn-primary' : 'btn-outline'}`}
-                        onClick={() => navigate('/dashboard/teacher/devoirs')}
-                      >
-                        {d.statut === 'À corriger' ? 'Corriger' : 'Voir'}
-                      </button>
+                {loading ? (
+                  <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--gray-400)', padding: '20px' }}>Chargement...</td></tr>
+                ) : soumissions.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: 'center', color: 'var(--gray-400)', padding: '20px' }}>
+                      Aucune soumission pour le moment.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  soumissions.slice(0, 5).map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.etudiant?.prenom} {s.etudiant?.nom}</td>
+                      <td>{s.devoir?.titre}</td>
+                      <td style={{ color: 'var(--gray-400)' }}>
+                        {new Date(s.date_soumission).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </td>
+                      <td>
+                        {s.statut === 'corrige' ? (
+                          <span className="tag green">Corrigé — {s.note}/20</span>
+                        ) : (
+                          <span className="tag amber">À corriger</span>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          className={`btn-sm ${s.statut === 'soumis' ? 'btn-primary' : 'btn-outline'}`}
+                          onClick={() => navigate('/dashboard/teacher/devoirs')}
+                        >
+                          {s.statut === 'soumis' ? 'Corriger' : 'Voir'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

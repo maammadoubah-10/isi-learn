@@ -4,6 +4,7 @@ import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
 import { devoirService } from '../services/devoirService';
 import { soumissionService } from '../services/soumissionService';
+import { etudiantService } from '../services/etudiantService';
 import api from '../services/api';
 import './Dashboard.css';
 
@@ -26,7 +27,23 @@ function MesDevoirs() {
     try {
       // Récupérer l'étudiant lié au user connecté
       const etudiantsRes = await api.get('/etudiants');
-      const etudiant = etudiantsRes.data.find(e => e.user_id === user.id);
+      let etudiant = etudiantsRes.data.find(e => e.user_id === user.id);
+
+      // Si aucun profil étudiant n'existe, le créer automatiquement
+      if (!etudiant) {
+        try {
+          const newEtudiant = await etudiantService.create({
+            user_id: user.id,
+            prenom: user.prenom || '',
+            nom: user.nom || '',
+            numero_etudiant: user.numero_etudiant || `STU${user.id}`,
+          });
+          etudiant = newEtudiant;
+        } catch (err) {
+          console.error('Erreur création profil étudiant:', err);
+          // Continue même si la création échoue
+        }
+      }
 
       if (etudiant) {
         setEtudiantId(etudiant.id);

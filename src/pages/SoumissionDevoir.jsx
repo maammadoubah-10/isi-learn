@@ -4,6 +4,8 @@ import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
 import { devoirService } from '../services/devoirService';
 import { soumissionService } from '../services/soumissionService';
+import { etudiantService } from '../services/etudiantService';
+import api from '../services/api';
 import './Dashboard.css';
 import './SoumissionDevoir.css';
 
@@ -46,14 +48,32 @@ function SoumissionDevoir() {
   };
 
   const fetchEtudiant = async () => {
-  try {
-    const response = await import('../services/api').then(m => m.default.get('/etudiants'));
-    const etudiant = response.data.find(e => e.user_id === user.id);
-    if (etudiant) setEtudiantId(etudiant.id);
-  } catch {
-    console.error('Impossible de récupérer l\'étudiant');
-  }
-};
+    try {
+      const response = await api.get('/etudiants');
+      let etudiant = response.data.find(e => e.user_id === user.id);
+
+      // Si aucun profil étudiant n'existe, le créer automatiquement
+      if (!etudiant) {
+        try {
+          const newEtudiant = await etudiantService.create({
+            user_id: user.id,
+            prenom: user.prenom || '',
+            nom: user.nom || '',
+            numero_etudiant: user.numero_etudiant || `STU${user.id}`,
+          });
+          etudiant = newEtudiant;
+        } catch (err) {
+          console.error('Erreur création profil étudiant:', err);
+        }
+      }
+
+      if (etudiant) {
+        setEtudiantId(etudiant.id);
+      }
+    } catch (err) {
+      console.error('Erreur chargement étudiant:', err);
+    }
+  };
 
   const handleFileChange = (e) => {
     setFichier(e.target.files[0] || null);

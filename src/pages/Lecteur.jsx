@@ -1,55 +1,127 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Topbar from '../components/Topbar';
+import { matiereService } from '../services/matiereService';
+import { enseignementService } from '../services/enseignementService';
 import './Dashboard.css';
 import './Lecteur.css';
 
-const mockLecteur = {
-  1: {
-    coursTitre: 'Développement React',
-    chapitres: [
-      {
-        id: 1,
-        titre: "Qu'est-ce que React ?",
-        duree: '12:30',
-        done: true,
-      },
-      {
-        id: 2,
-        titre: 'Installation & setup',
-        duree: '08:45',
-        done: true,
-      },
-      {
-        id: 3,
-        titre: 'JSX & composants',
-        duree: '15:20',
-        done: false,
-      },
-      {
-        id: 4,
-        titre: 'Premier composant',
-        duree: '10:10',
-        done: false,
-      },
-      {
-        id: 5,
-        titre: 'Exercice pratique',
-        duree: '20:00',
-        done: false,
-      },
-    ],
-  },
-};
+const EMOJIS = ['⚛️', '🗄️', '🧠', '🌐', '🐍', '🔐', '📱', '🏗️', '📊', '🎯'];
 
 function Lecteur() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const cours = mockLecteur[id] || mockLecteur[1];
-
+  const [loading, setLoading] = useState(true);
   const [activeLecon, setActiveLecon] = useState(0);
   const [notes, setNotes] = useState('');
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [videoRef, setVideoRef] = useState(null);
+  const [cours, setCours] = useState(null);
+
+  useEffect(() => {
+    fetchCours();
+  }, [id]);
+
+  // Données mockées par défaut
+  const defaultMockData = {
+    id: id,
+    nom: `Cours ${id}`,
+    professeur: { prenom: 'Enseignant', nom: 'Professeur' },
+    emoji: EMOJIS[id % EMOJIS.length],
+    chapitres: [
+      {
+        id: 1,
+        titre: "Introduction au cours",
+        duree: '12:30',
+        done: false,
+        videoUrl: 'https://www.youtube.com/watch?v=f0X1Tl8aHtA',
+      },
+      {
+        id: 2,
+        titre: 'Notions fondamentales',
+        duree: '15:45',
+        done: false,
+        videoUrl: 'https://www.youtube.com/watch?v=f0X1Tl8aHtA',
+      },
+      {
+        id: 3,
+        titre: 'Exercices pratiques',
+        duree: '20:15',
+        done: false,
+        videoUrl: 'https://www.youtube.com/watch?v=f0X1Tl8aHtA',
+      },
+      {
+        id: 4,
+        titre: 'Projet final',
+        duree: '25:00',
+        done: false,
+        videoUrl: 'https://www.youtube.com/watch?v=f0X1Tl8aHtA',
+      },
+    ],
+  };
+
+
+  const fetchCours = async () => {
+    try {
+      setLoading(true);
+      const data = await matiereService.getById(id);
+      
+      // Charger les chapitres/enseignements
+      let chapitres = [];
+      try {
+        const enseignements = await enseignementService.getByMatiereId(id);
+        chapitres = enseignements.map((e, idx) => ({
+          id: e.id,
+          titre: e.titre || `Chapitre ${idx + 1}`,
+          duree: e.duree || 'N/A',
+          done: false,
+          videoUrl: e.videoUrl,
+        }));
+      } catch {
+        // Si pas de chapitres, utiliser les mock data
+        chapitres = defaultMockData.chapitres;
+      }
+
+      const enrichedData = {
+        ...data,
+        emoji: EMOJIS[data.id % EMOJIS.length],
+        chapitres: chapitres.length > 0 ? chapitres : defaultMockData.chapitres,
+      };
+      
+      setCours(enrichedData);
+    } catch (err) {
+      console.error('Erreur chargement cours:', err);
+      // Utilise les données mockées en cas d'erreur
+      setCours(defaultMockData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="dashboard-wrapper">
+        <Topbar role="etudiant" />
+        <div className="lecteur-body">
+          <div style={{ textAlign: 'center', padding: '40px', color: 'var(--gray-400)' }}>
+            ⏳ Chargement du lecteur...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!cours || !cours.chapitres || cours.chapitres.length === 0) {
+    return (
+      <div className="dashboard-wrapper">
+        <Topbar role="etudiant" />
+        <div className="lecteur-body">
+          <div style={{ textAlign: 'center', padding: '40px', color: 'var(--gray-400)' }}>
+            ⚠️ Impossible de charger le cours. Rechargez la page.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const lecon = cours.chapitres[activeLecon];
   const totalLecons = cours.chapitres.length;
@@ -62,6 +134,13 @@ function Lecteur() {
     if (activeLecon < totalLecons - 1) setActiveLecon(activeLecon + 1);
   };
 
+  // Fonction pour extraire l'ID YouTube d'une URL
+  const extractYoutubeId = (url) => {
+    const regex = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/;
+    const match = url.match(regex);
+    return match ? match[1] : null;
+  };
+
   return (
     <div className="dashboard-wrapper">
       <Topbar role="etudiant" />
@@ -69,54 +148,62 @@ function Lecteur() {
 
         {/* VIDEO + CONTENU */}
         <div className="lecteur-main">
-          <div className="video-player">
-            <div
-              className="play-btn"
-              onClick={() => setIsPlaying(!isPlaying)}
-            >
-              {isPlaying ? (
-                <div className="pause-icon">
-                  <span></span><span></span>
-                </div>
-              ) : (
-                <div className="play-triangle"></div>
-              )}
-            </div>
-            <div className="video-overlay-bottom">
-              <span className="video-title">{lecon.titre}</span>
-              <span className="video-time">14:32 / {lecon.duree}</span>
-            </div>
+          <div className="video-player" style={{ background: '#000', borderRadius: '8px', overflow: 'hidden' }}>
+            {lecon.videoUrl ? (
+              <iframe
+                style={{
+                  width: '100%',
+                  height: '500px',
+                  border: 'none',
+                  borderRadius: '8px',
+                }}
+                src={`https://www.youtube.com/embed/${extractYoutubeId(lecon.videoUrl)}`}
+                title={lecon.titre}
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              ></iframe>
+            ) : (
+              <div style={{
+                width: '100%',
+                height: '500px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: '#000',
+                color: '#fff',
+              }}>
+                📹 Vidéo non disponible
+              </div>
+            )}
           </div>
 
-          {/* CONTROLS */}
-          <div className="video-controls">
+          {/* INFO LEÇON */}
+          <div style={{ padding: '16px 0', borderBottom: '1px solid var(--gray-200)' }}>
+            <h2 style={{ margin: '0 0 8px 0', color: 'var(--text-primary)' }}>{lecon.titre}</h2>
+            <p style={{ margin: 0, color: 'var(--gray-400)', fontSize: '14px' }}>
+              Chapitre {activeLecon + 1} sur {totalLecons} — Durée: {lecon.duree}
+            </p>
+          </div>
+
+          {/* NAVIGATION LEÇONS */}
+          <div style={{ display: 'flex', gap: '8px', padding: '16px 0', borderBottom: '1px solid var(--gray-200)' }}>
             <button
-              className="vc-btn"
+              className="btn-outline"
               onClick={handlePrev}
               disabled={activeLecon === 0}
+              style={{ flex: 1 }}
             >
-              ⏮
+              ← Leçon précédente
             </button>
             <button
-              className="vc-play"
-              onClick={() => setIsPlaying(!isPlaying)}
-            >
-              {isPlaying ? '⏸' : '▶'}
-            </button>
-            <button
-              className="vc-btn"
+              className="btn-primary"
               onClick={handleNext}
               disabled={activeLecon === totalLecons - 1}
+              style={{ flex: 1 }}
             >
-              ⏭
+              Leçon suivante →
             </button>
-            <div className="vc-bar">
-              <div className="vc-fill"></div>
-              <div className="vc-dot"></div>
-            </div>
-            <span className="vc-time">14:32 / {lecon.duree}</span>
-            <span className="vc-speed">1x</span>
-            <span className="vc-btn">⛶</span>
           </div>
 
           {/* RESSOURCES */}

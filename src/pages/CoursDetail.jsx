@@ -1,57 +1,80 @@
 import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import Topbar from '../components/Topbar';
 import Sidebar from '../components/Sidebar';
+import { matiereService } from '../services/matiereService';
 import './Dashboard.css';
 import './CoursDetail.css';
 
-const mockCours = {
-  1: {
-    id: 1,
-    titre: 'Développement React',
-    enseignant: 'M. Baba TOP',
-    emoji: '⚛️',
-    color: 'green',
-    categorie: 'Web',
-    etudiants: 32,
-    duree: '18h',
-    description: "Ce cours couvre le développement front-end avec React.js, depuis les bases des composants jusqu'aux projets avancés. Vous apprendrez à construire des interfaces modernes, interactives et performantes.",
-    progression: 80,
-    chapitres: [
-      { id: 1, titre: 'Introduction à React', lecons: 3, done: true },
-      { id: 2, titre: 'Composants & Props', lecons: 5, done: true },
-      { id: 3, titre: 'State & Hooks', lecons: 4, done: false },
-      { id: 4, titre: 'Routing', lecons: 3, done: false },
-      { id: 5, titre: 'API & Fetch', lecons: 4, done: false },
-      { id: 6, titre: 'Projet final', lecons: 2, done: false },
-    ],
-    stats: { chapitres: 6, videos: 24, quiz: 6 },
-  },
-  2: {
-    id: 2,
-    titre: 'Bases de données avancées',
-    enseignant: 'Mme. Ndiaye',
-    emoji: '🗄️',
-    color: 'amber',
-    categorie: 'BDD',
-    etudiants: 28,
-    duree: '14h',
-    description: "Ce cours couvre les bases de données relationnelles et non relationnelles, la conception de schémas, les requêtes avancées SQL et l'optimisation des performances.",
-    progression: 55,
-    chapitres: [
-      { id: 1, titre: 'Modèle relationnel', lecons: 4, done: true },
-      { id: 2, titre: 'SQL avancé', lecons: 5, done: false },
-      { id: 3, titre: 'Optimisation', lecons: 3, done: false },
-    ],
-    stats: { chapitres: 3, videos: 12, quiz: 3 },
-  },
-};
+const EMOJIS = ['⚛️', '🗄️', '🧠', '🌐', '🐍', '🔐', '📱', '🏗️', '📊', '🎯'];
+const COLORS = ['green', 'amber', 'purple', 'teal', 'red'];
 
 function CoursDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const cours = mockCours[id];
+  const [cours, setCours] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  if (!cours) {
+  useEffect(() => {
+    fetchCours();
+  }, [id]);
+
+  const fetchCours = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await matiereService.getById(id);
+      
+      // Enrichir les données avec des infos par défaut si manquantes
+      const enrichedData = {
+        ...data,
+        emoji: EMOJIS[data.id % EMOJIS.length],
+        color: COLORS[data.id % COLORS.length],
+        description: data.description || "Descriptions du cours non disponible.",
+        etudiants: data.enseignements?.length || 0,
+        duree: "À déterminer",
+        progression: 0,
+        chapitres: data.enseignements?.map((e, idx) => ({
+          id: e.id,
+          titre: e.titre || `Chapitre ${idx + 1}`,
+          lecons: 3,
+          done: false,
+        })) || [],
+        stats: {
+          chapitres: data.enseignements?.length || 0,
+          videos: 0,
+          quiz: 0,
+        },
+      };
+      
+      setCours(enrichedData);
+    } catch (err) {
+      console.error('Erreur chargement cours:', err);
+      setError('Impossible de charger ce cours.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="dashboard-wrapper">
+        <Topbar role="etudiant" />
+        <div className="dashboard-body">
+          <Sidebar role="etudiant" />
+          <main className="main-content">
+            <div className="empty-state">
+              <div style={{ fontSize: '40px', marginBottom: '12px' }}>⏳</div>
+              <p>Chargement du cours...</p>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !cours) {
     return (
       <div className="dashboard-wrapper">
         <Topbar role="etudiant" />
@@ -60,13 +83,13 @@ function CoursDetail() {
           <main className="main-content">
             <div className="empty-state">
               <div style={{ fontSize: '40px', marginBottom: '12px' }}>😕</div>
-              <p>Cours introuvable.</p>
+              <p>{error || 'Cours introuvable.'}</p>
               <button
                 className="btn-outline"
                 style={{ marginTop: '16px' }}
-                onClick={() => navigate('/catalogue')}
+                onClick={() => navigate('/dashboard/student/cours')}
               >
-                Retour au catalogue
+                Retour à mes cours
               </button>
             </div>
           </main>
@@ -84,9 +107,9 @@ function CoursDetail() {
 
           <button
             className="back-btn"
-            onClick={() => navigate('/catalogue')}
+            onClick={() => navigate('/dashboard/student/cours')}
           >
-            ← Retour au catalogue
+            ← Retour à mes cours
           </button>
 
           <div className="cours-detail-header">
@@ -95,11 +118,13 @@ function CoursDetail() {
             </div>
             <div className="cours-detail-info">
               <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                <span className={`tag ${cours.color}`}>{cours.categorie}</span>
+                <span className={`tag ${cours.color}`}>Matière</span>
                 <span className="tag amber">{cours.etudiants} étudiants</span>
               </div>
-              <h1>{cours.titre}</h1>
-              <p className="cours-detail-teacher">{cours.enseignant}</p>
+              <h1>{cours.nom}</h1>
+              <p className="cours-detail-teacher">
+                Prof: {cours.professeur?.prenom} {cours.professeur?.nom}
+              </p>
             </div>
           </div>
 
